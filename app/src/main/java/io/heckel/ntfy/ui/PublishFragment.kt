@@ -37,6 +37,7 @@ import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.msg.ApiService
 import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.AfterChangedTextWatcher
+import io.heckel.ntfy.util.Crypto
 import io.heckel.ntfy.util.formatBytes
 import io.heckel.ntfy.util.mimeTypeToIconResource
 import kotlinx.coroutines.Dispatchers
@@ -535,12 +536,14 @@ class PublishFragment : DialogFragment() {
                 val user = repository.getUser(baseUrl)
                 val body = if (hasFileAttachment) createFileRequestBody() else null
                 val filename = if (hasFileAttachment) attachmentBoxFilenameText.text.toString() else attachFilename
+                val encryptionKey = repository.getEncryptionKey()
+                val messageToSend = if (encryptionKey.isNotEmpty()) Crypto.encrypt(message, encryptionKey) else message
 
                 api.publish(
                     baseUrl = baseUrl,
                     topic = topic,
                     user = user,
-                    message = message,
+                    message = messageToSend,
                     title = title,
                     priority = priority,
                     tags = tags,

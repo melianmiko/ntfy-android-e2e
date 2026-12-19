@@ -113,7 +113,7 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
 
             val context = itemView.context
             val unmatchedTags = unmatchedTags(splitTags(notification.tags))
-            val message = maybeAppendActionErrors(formatMessage(notification), notification)
+            val message = maybeAppendActionErrors(formatMessage(context, notification, repository.getEncryptionKey()), notification)
 
             dateView.text = formatDateShort(notification.timestamp)
             if (notification.isMarkdown()) {
@@ -317,7 +317,7 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
             }
             if (hasClickLink) {
                 copyContentsItem.setOnMenuItemClickListener {
-                    copyToClipboard(context, "notification", decodeMessage(notification)); true
+                    copyToClipboard(context, "notification", maybeDecryptMessage(notification, repository.getEncryptionKey())); true
                 }
             }
             openItem.isVisible = hasAttachment && attachmentExists

@@ -1,3 +1,19 @@
+
+---
+
+**This fork of ntfy-android provides simple end-to-end encryption support.**.
+
+Main part of code is written using AI since my knowledge of Kotlin is quite limited, so I'm only reviewing and releasing it. I'm not planning to merge this slop into main project.
+
+To download it, check [releses section](https://github.com/melianmiko/ntfy-android-e2e/releases). There's two variants:
+- `fdroid` - common build without Google Firebase usage;
+- `play` - Firebase variant, but due to server-client key match requirement, **Firebase instant delivery works only with my [self-hosted ntfy instance](https://ntfy.mmk.pw)**, which uptime may be poor, so use with caution.
+
+Bellow is original README.  
+Huge thanks to @binwiederhier for it's amazing work.
+
+---
+
 # ntfy Android App
 This is the Android app for [ntfy](https://github.com/binwiederhier/ntfy) ([ntfy.sh](https://ntfy.sh)). You can find the app in [F-Droid](https://f-droid.org/packages/io.heckel.ntfy/) or the [Play Store](https://play.google.com/store/apps/details?id=io.heckel.ntfy), 
 or as .apk files on the [GitHub releases page](https://github.com/binwiederhier/ntfy-android/releases).

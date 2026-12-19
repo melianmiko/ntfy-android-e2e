@@ -54,6 +54,11 @@
     <string name="settings_appearance_header">Внешний вид</string>
     <string name="settings_general_default_base_url_title">Сервер по умолчанию</string>
     <string name="settings_general_default_base_url_default_summary">%1$s (по умолчанию)</string>
+    <string name="settings_general_encryption_key_title">Ключ шифрования (E2E)</string>
+    <string name="settings_general_encryption_key_summary_enabled">Сообщения шифруются сквозным шифрованием AES-256-GCM</string>
+    <string name="settings_general_encryption_key_summary_disabled">Сквозное шифрование отключено</string>
+    <string name="settings_general_encryption_key_dialog_message">Введите общий секретный ключ. Исходящие сообщения шифруются AES-256-GCM, входящие расшифровываются тем же ключом. Сообщения, которые не удалось расшифровать, отображаются как есть с индикатором «не зашифровано». Оставьте пустым, чтобы отключить.</string>
+    <string name="detail_item_not_encrypted">🔓 Не зашифровано: %1$s</string>
     <string name="channel_subscriber_notification_noinstant_text">Подписан на темы</string>
     <string name="channel_subscriber_notification_noinstant_text_three">Подписан на три темы</string>
     <string name="add_dialog_button_login">Войти</string>

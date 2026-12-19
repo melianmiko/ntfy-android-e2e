@@ -184,18 +184,40 @@ fun unmatchedTags(tags: List<String>): List<String> {
 /**
  * Prepend tags/emojis to message, but only if there is a non-empty title.
  * Otherwise, the tags will be prepended to the title.
+ *
+ * If an encryption key is set, the message is decrypted (AES-256-GCM) before display.
+ * If decryption fails, the message is shown as-is with a "not encrypted" indicator.
  */
-fun formatMessage(notification: Notification): String {
+fun formatMessage(context: Context, notification: Notification, encryptionKey: String = ""): String {
+    val message = decodeMessage(notification)
+    val text = if (encryptionKey.isNotEmpty()) {
+        Crypto.decryptOrNull(message, encryptionKey)
+            ?: context.getString(R.string.detail_item_not_encrypted, message)
+    } else {
+        message
+    }
     return if (notification.title != "") {
-        decodeMessage(notification)
+        text
     } else {
         val emojis = toEmojis(splitTags(notification.tags))
         if (emojis.isEmpty()) {
-            decodeMessage(notification)
+            text
         } else {
-            emojis.joinToString("") + " " + decodeMessage(notification)
+            emojis.joinToString("") + " " + text
         }
     }
+}
+
+/**
+ * Decodes (and, if an encryption key is set, decrypts) the message, e.g. for copying
+ * to the clipboard. Unlike [formatMessage], no "not encrypted" indicator is added.
+ */
+fun maybeDecryptMessage(notification: Notification, encryptionKey: String): String {
+    val message = decodeMessage(notification)
+    if (encryptionKey.isEmpty()) {
+        return message
+    }
+    return Crypto.decryptOrNull(message, encryptionKey) ?: message
 }
 
 fun decodeMessage(notification: Notification): String {

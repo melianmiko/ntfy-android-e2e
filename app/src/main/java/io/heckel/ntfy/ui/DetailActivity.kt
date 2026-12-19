@@ -43,8 +43,9 @@ import io.heckel.ntfy.msg.Poller
 import io.heckel.ntfy.service.SubscriberServiceManager
 import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.copyToClipboard
+import io.heckel.ntfy.util.Crypto
 import io.heckel.ntfy.util.dangerButton
-import io.heckel.ntfy.util.decodeMessage
+import io.heckel.ntfy.util.maybeDecryptMessage
 import io.heckel.ntfy.util.displayName
 import io.heckel.ntfy.util.formatDateShort
 import io.heckel.ntfy.util.isDarkThemeOn
@@ -473,11 +474,13 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val user = repository.getUser(subscriptionBaseUrl)
+                val encryptionKey = repository.getEncryptionKey()
+                val messageToSend = if (encryptionKey.isNotEmpty()) Crypto.encrypt(message, encryptionKey) else message
                 api.publish(
                     baseUrl = subscriptionBaseUrl,
                     topic = subscriptionTopic,
                     user = user,
-                    message = message,
+                    message = messageToSend,
                     title = "",
                     priority = 3, // Default priority
                     tags = emptyList(),
@@ -948,7 +951,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             }
         } else {
             runOnUiThread {
-                copyToClipboard(this, "notification", decodeMessage(notification))
+                copyToClipboard(this, "notification", maybeDecryptMessage(notification, repository.getEncryptionKey()))
             }
         }
     }
@@ -974,7 +977,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         lifecycleScope.launch(Dispatchers.IO) {
             val content = adapter.selected.joinToString("\n\n") { notificationId ->
                 val notification = repository.getNotification(notificationId)
-                notification?.let { decodeMessage(it) }.orEmpty() // Message only, no timestamp, see ntfy#1926
+                notification?.let { maybeDecryptMessage(it, repository.getEncryptionKey()) }.orEmpty() // Message only, no timestamp, see ntfy#1926
             }
             runOnUiThread {
                 copyToClipboard(this@DetailActivity, "notifications", content)

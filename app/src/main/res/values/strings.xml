@@ -383,6 +383,11 @@
     <string name="settings_appearance_header">Appearance</string>
     <string name="settings_general_default_base_url_title">Default server</string>
     <string name="settings_general_default_base_url_default_summary">%1$s (default)</string>
+    <string name="settings_general_encryption_key_title">Encryption key (E2E)</string>
+    <string name="settings_general_encryption_key_summary_enabled">Messages are end-to-end encrypted with AES-256-GCM</string>
+    <string name="settings_general_encryption_key_summary_disabled">End-to-end encryption is disabled</string>
+    <string name="settings_general_encryption_key_dialog_message">Enter a shared secret key. Outgoing messages are encrypted with AES-256-GCM, and incoming messages are decrypted with the same key. Messages that cannot be decrypted are shown as-is with a \"not encrypted\" indicator. Leave empty to disable.</string>
+    <string name="detail_item_not_encrypted">🔓 Not encrypted: %1$s</string>
     <string name="settings_general_users_title">Manage users</string>
     <string name="settings_general_users_summary">Add/remove users for protected topics</string>
     <string name="settings_general_users_prefs_title">Users</string>

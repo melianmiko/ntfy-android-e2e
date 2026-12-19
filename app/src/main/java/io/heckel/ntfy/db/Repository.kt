@@ -424,6 +424,20 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         }
     }
 
+    fun getEncryptionKey(): String {
+        return sharedPrefs.getString(SHARED_PREFS_ENCRYPTION_KEY, "") ?: ""
+    }
+
+    fun setEncryptionKey(key: String) {
+        sharedPrefs.edit {
+            if (key.isEmpty()) {
+                remove(SHARED_PREFS_ENCRYPTION_KEY)
+            } else {
+                putString(SHARED_PREFS_ENCRYPTION_KEY, key)
+            }
+        }
+    }
+
     fun getWebSocketRemindTime(): Long {
         return sharedPrefs.getLong(SHARED_PREFS_WEBSOCKET_REMIND_TIME, WEBSOCKET_REMIND_TIME_ALWAYS)
     }
@@ -666,6 +680,7 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         const val SHARED_PREFS_CONNECTION_ALERT_SECONDS = "ConnectionAlertSeconds"
         const val SHARED_PREFS_CONNECTION_ALERT_SNOOZE_UNTIL_TIME = "ConnectionAlertSnoozeUntilTime" // Timestamp in millis
         const val SHARED_PREFS_LAST_TOPICS = "LastTopics"
+        const val SHARED_PREFS_ENCRYPTION_KEY = "EncryptionKey"
 
         private const val LAST_TOPICS_COUNT = 3
 

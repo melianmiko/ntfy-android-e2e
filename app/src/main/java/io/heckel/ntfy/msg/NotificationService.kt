@@ -148,7 +148,7 @@ class NotificationService(val context: Context) {
             try {
                 val attachmentBitmap = contentUri.readBitmapFromUri(context)
                 builder
-                    .setContentText(maybeAppendActionErrors(maybeMarkdown(formatMessage(notification), notification), notification))
+                    .setContentText(maybeAppendActionErrors(maybeMarkdown(formatMessage(context, notification, repository.getEncryptionKey()), notification), notification))
                     .setLargeIcon(attachmentBitmap)
                     .setStyle(NotificationCompat.BigPictureStyle()
                         .bigPicture(attachmentBitmap)
@@ -169,7 +169,7 @@ class NotificationService(val context: Context) {
     }
 
     private fun formatMessageMaybeWithAttachmentInfos(notification: Notification): CharSequence {
-        val message = maybeMarkdown(formatMessage(notification), notification)
+        val message = maybeMarkdown(formatMessage(context, notification, repository.getEncryptionKey()), notification)
         val attachment = notification.attachment ?: return message
         val attachmentInfos = if (attachment.size != null) {
             "${attachment.name}, ${formatBytes(attachment.size)}"

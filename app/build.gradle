@@ -22,6 +22,7 @@ android {
 
     defaultConfig {
         applicationId "io.heckel.ntfy"
+        applicationIdSuffix ".e2e"
         minSdkVersion 26
         targetSdkVersion 37
 

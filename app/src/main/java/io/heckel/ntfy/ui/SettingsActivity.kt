@@ -526,6 +526,26 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 }
             }
 
+            // Encryption key (end-to-end encryption)
+            val encryptionKeyPrefId = context?.getString(R.string.settings_general_encryption_key_key) ?: return
+            val encryptionKey: EditTextPreference? = findPreference(encryptionKeyPrefId)
+            encryptionKey?.text = repository.getEncryptionKey()
+            encryptionKey?.preferenceDataStore = object : PreferenceDataStore() {
+                override fun putString(key: String?, value: String?) {
+                    repository.setEncryptionKey(value?.trim() ?: "")
+                }
+                override fun getString(key: String?, defValue: String?): String {
+                    return repository.getEncryptionKey()
+                }
+            }
+            encryptionKey?.summaryProvider = Preference.SummaryProvider<EditTextPreference> { _ ->
+                if (repository.getEncryptionKey().isEmpty()) {
+                    getString(R.string.settings_general_encryption_key_summary_disabled)
+                } else {
+                    getString(R.string.settings_general_encryption_key_summary_enabled)
+                }
+            }
+
             // Broadcast enabled
             val broadcastEnabledPrefId = context?.getString(R.string.settings_advanced_broadcast_key) ?: return
             val broadcastEnabled: SwitchPreferenceCompat? = findPreference(broadcastEnabledPrefId)
@@ -630,6 +650,10 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                         Log.addScrubTerm(shortUrl(u.baseUrl), Log.TermType.Domain)
                         Log.addScrubTerm(u.username, Log.TermType.Username)
                         Log.addScrubTerm(u.password, Log.TermType.Password)
+                    }
+                    val encryptionKey = repository.getEncryptionKey()
+                    if (encryptionKey.isNotEmpty()) {
+                        Log.addScrubTerm(encryptionKey, Log.TermType.Password)
                     }
                 }
                 true

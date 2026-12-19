@@ -38,6 +38,10 @@
         <Preference
                 app:key="@string/settings_general_default_base_url_key"
                 app:title="@string/settings_general_default_base_url_title" />
+        <EditTextPreference
+                app:key="@string/settings_general_encryption_key_key"
+                app:title="@string/settings_general_encryption_key_title"
+                app:dialogMessage="@string/settings_general_encryption_key_dialog_message"/>
         <Preference
                 app:key="@string/settings_general_users_key"
                 app:title="@string/settings_general_users_title"

@@ -93,6 +93,9 @@ class Backuper(val context: Context) {
         if (settings.connectionAlertSeconds != null) {
             repository.setConnectionAlertSeconds(settings.connectionAlertSeconds)
         }
+        if (settings.encryptionKey != null) {
+            repository.setEncryptionKey(settings.encryptionKey)
+        }
         if (settings.lastSharedTopics != null) {
             settings.lastSharedTopics.forEach { repository.addLastShareTopic(it) }
         }
@@ -282,7 +285,8 @@ class Backuper(val context: Context) {
             defaultBaseUrl = repository.getDefaultBaseUrl() ?: "",
             mutedUntil = repository.getGlobalMutedUntil(),
             connectionAlertSeconds = repository.getConnectionAlertSeconds(),
-            lastSharedTopics = repository.getLastShareTopics()
+            lastSharedTopics = repository.getLastShareTopics(),
+            encryptionKey = repository.getEncryptionKey()
         )
     }
 
@@ -427,6 +431,7 @@ data class Settings(
     val mutedUntil: Long?,
     val connectionAlertSeconds: Long?,
     val lastSharedTopics: List<String>?,
+    val encryptionKey: String? = null,
 )
 
 data class Subscription(

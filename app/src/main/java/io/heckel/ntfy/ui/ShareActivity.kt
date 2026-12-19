@@ -305,11 +305,13 @@ class ShareActivity : AppCompatActivity() {
                 } else {
                     Pair("", null)
                 }
+                val encryptionKey = repository.getEncryptionKey()
+                val messageToSend = if (encryptionKey.isNotEmpty()) Crypto.encrypt(message, encryptionKey) else message
                 api.publish(
                     baseUrl = baseUrl,
                     topic = topic,
                     user = user,
-                    message = message,
+                    message = messageToSend,
                     body = body, // May be null
                     filename = filename, // May be empty
                 )
