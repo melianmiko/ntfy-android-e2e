@@ -18,21 +18,24 @@ import kotlinx.coroutines.launch
  */
 class BroadcastService(private val ctx: Context) {
     fun sendMessage(subscription: Subscription, notification: Notification, muted: Boolean) {
+        val encryptionKey = Repository.getInstance(ctx).getEncryptionKey()
+        val decryptedMessage = maybeDecryptMessage(notification, encryptionKey)
+        val messageWasEncrypted = encryptionKey.isNotEmpty() && Crypto.decryptOrNull(decodeMessage(notification), encryptionKey) != null
         val intent = Intent()
         intent.action = MESSAGE_RECEIVED_ACTION
         intent.putExtra("id", notification.id)
         intent.putExtra("base_url", subscription.baseUrl)
         intent.putExtra("topic", subscription.topic)
         intent.putExtra("time", notification.timestamp.toInt())
-        intent.putExtra("title", notification.title)
-        intent.putExtra("message", decodeMessage(notification))
-        intent.putExtra("message_bytes", decodeBytesMessage(notification))
+        intent.putExtra("title", decryptField(notification.title, encryptionKey))
+        intent.putExtra("message", decryptedMessage)
+        intent.putExtra("message_bytes", if (messageWasEncrypted) decryptedMessage.toByteArray() else decodeBytesMessage(notification))
         intent.putExtra("message_encoding", notification.encoding)
         intent.putExtra("content_type", notification.contentType)
         intent.putExtra("tags", notification.tags)
         intent.putExtra("tags_map", joinTagsMap(splitTags(notification.tags)))
         intent.putExtra("priority", notification.priority)
-        intent.putExtra("click", notification.click)
+        intent.putExtra("click", decryptField(notification.click, encryptionKey))
         intent.putExtra("muted", muted)
         intent.putExtra("muted_str", muted.toString())
         intent.putExtra("attachment_name", notification.attachment?.name ?: "")
@@ -86,14 +89,15 @@ class BroadcastService(private val ctx: Context) {
             GlobalScope.launch(Dispatchers.IO) {
                 val repository = Repository.getInstance(ctx)
                 val user = repository.getUser(baseUrl) // May be null
+                val encryptionKey = repository.getEncryptionKey()
                 try {
                     Log.d(TAG, "Publishing message $intent")
                     api.publish(
                         baseUrl = baseUrl,
                         topic = topic,
                         user = user,
-                        message = message,
-                        title = title,
+                        message = encryptField(message, encryptionKey),
+                        title = encryptField(title, encryptionKey),
                         priority = priority,
                         tags = splitTags(tags),
                         delay = delay

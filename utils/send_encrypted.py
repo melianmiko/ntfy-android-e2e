@@ -5,7 +5,10 @@ Send an end-to-end encrypted notification to an ntfy topic.
 Encryption scheme (must match the modified ntfy Android app):
   - AES-256-GCM
   - AES key = SHA-256(passphrase entered in the app settings)
-  - message payload = base64( nonce(12 bytes) || ciphertext || GCM tag(16 bytes) )
+  - encrypted field payload = base64( nonce(12 bytes) || ciphertext || GCM tag(16 bytes) )
+
+Encrypted fields: message, title, click URL, and actions[].label / actions[].url.
+Other fields (priority, tags, action type, etc.) are sent in plaintext.
 
 Usage examples:
   ./send_encrypted.py "Hello, encrypted world!"
@@ -27,9 +30,9 @@ import time
 import requests
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-DEFAULT_SERVER = "https://ntfy.mmk.pw"
-DEFAULT_TOPIC = "test"
-DEFAULT_KEY = "test"
+DEFAULT_SERVER = "https://ntfy.sh"
+DEFAULT_TOPIC = "im07861fqSgjAUR0nIQWhg2aB"
+DEFAULT_KEY = "ntfy-e2e-test-key"
 NONCE_BYTES = 12
 
 
@@ -50,10 +53,70 @@ def decrypt(payload: str, passphrase: str) -> str:
     return AESGCM(derive_key(passphrase)).decrypt(nonce, ciphertext, None).decode("utf-8")
 
 
-def publish(server: str, topic: str, message: str, title: str, priority: int, tags: str) -> dict:
+def encrypt_optional(value: str | None, passphrase: str, plain: bool) -> str | None:
+    if plain or not value:
+        return value
+    return encrypt(value, passphrase)
+
+
+def decrypt_optional(value: str | None, passphrase: str) -> str | None:
+    if not value:
+        return value
+    return decrypt(value, passphrase)
+
+
+def process_action_fields(raw_actions: str, transform) -> str:
+    """Applies transform(value, label_or_url) to non-empty label and url fields."""
+    actions = json.loads(raw_actions)
+    if not isinstance(actions, list):
+        raise ValueError("--actions must be a JSON array")
+    processed = []
+    for action in actions:
+        if isinstance(action, dict):
+            action = dict(action)
+            if isinstance(action.get("label"), str) and action["label"]:
+                action["label"] = transform(action["label"], "label")
+            if isinstance(action.get("url"), str) and action["url"]:
+                action["url"] = transform(action["url"], "url")
+        processed.append(action)
+    return json.dumps(processed, ensure_ascii=False, separators=(",", ":"))
+
+
+def encrypt_actions(raw_actions: str, passphrase: str, plain: bool) -> str:
+    if not raw_actions or plain:
+        return raw_actions
+    return process_action_fields(raw_actions, lambda value, _field: encrypt(value, passphrase))
+
+
+def decrypt_actions(raw_actions, passphrase: str) -> list | None:
+    if not raw_actions:
+        return None
+    actions = raw_actions
+    if isinstance(raw_actions, str):
+        actions = json.loads(raw_actions)
+    if not isinstance(actions, list):
+        raise ValueError("actions in message is not a JSON array")
+    decrypted = []
+    for action in actions:
+        if isinstance(action, dict):
+            action = dict(action)
+            if isinstance(action.get("label"), str):
+                action["label"] = decrypt_optional(action["label"], passphrase)
+            if isinstance(action.get("url"), str):
+                action["url"] = decrypt_optional(action["url"], passphrase)
+        decrypted.append(action)
+    return decrypted
+
+
+def publish(server: str, topic: str, message: str, title: str, click: str, actions: str,
+            priority: int, tags: str) -> dict:
     params = {}
     if title:
         params["title"] = title
+    if click:
+        params["click"] = click
+    if actions:
+        params["actions"] = actions
     if priority:
         params["priority"] = str(priority)
     if tags:
@@ -87,18 +150,31 @@ def main() -> int:
                              "enter the SAME key in the app: Settings -> General -> Encryption key (E2E)")
     parser.add_argument("-t", "--topic", default=DEFAULT_TOPIC, help=f"ntfy topic (default: {DEFAULT_TOPIC})")
     parser.add_argument("-s", "--server", default=DEFAULT_SERVER, help=f"ntfy server (default: {DEFAULT_SERVER})")
-    parser.add_argument("--title", default="", help="optional notification title (sent in plaintext)")
+    parser.add_argument("--title", default="", help="optional notification title (encrypted with the key)")
+    parser.add_argument("--click", default="", help="optional click URL (encrypted with the key)")
+    parser.add_argument("--actions", default="",
+                        help="optional actions JSON array; label and url are encrypted")
     parser.add_argument("--priority", type=int, default=0, choices=range(0, 6), help="priority 1-5 (0 = server default)")
     parser.add_argument("--tags", default="", help="comma-separated tags/emojis, e.g. 'lock,warning'")
-    parser.add_argument("--plain", action="store_true", help="send the message unencrypted (tests the 'not encrypted' indicator)")
+    parser.add_argument("--plain", action="store_true", help="send all fields unencrypted (tests the 'not encrypted' indicator)")
     parser.add_argument("--verify", action="store_true", help="after publishing, poll the message back and decrypt it")
     args = parser.parse_args()
 
     if args.plain:
         payload = args.message
+        title_to_send = args.title
+        click_to_send = args.click
+        actions_to_send = args.actions
         print("Sending UNENCRYPTED message (the app should show it with a 'not encrypted' indicator)")
     else:
         payload = encrypt(args.message, args.key)
+        title_to_send = encrypt_optional(args.title, args.key, plain=False) or ""
+        click_to_send = encrypt_optional(args.click, args.key, plain=False) or ""
+        try:
+            actions_to_send = encrypt_actions(args.actions, args.key, plain=False)
+        except (ValueError, json.JSONDecodeError) as e:
+            print(f"Invalid --actions JSON: {e}", file=sys.stderr)
+            return 2
         # Local round-trip sanity check before publishing
         assert decrypt(payload, args.key) == args.message, "local encrypt/decrypt round-trip failed"
         print(f"Encrypted with AES-256-GCM, key = SHA-256({args.key!r})")
@@ -107,19 +183,49 @@ def main() -> int:
     print(f"Topic  : {args.topic}")
     print(f"Payload: {payload}")
 
-    result = publish(args.server, args.topic, payload, args.title, args.priority, args.tags)
+    result = publish(args.server, args.topic, payload, title_to_send, click_to_send, actions_to_send,
+                     args.priority, args.tags)
     print(f"Published, message id: {result.get('id')}")
 
-    if args.verify and not args.plain:
+    if args.verify:
         msg = poll_last(args.server, args.topic, result["id"])
         if msg is None:
             print("VERIFY FAILED: message not found when polling the topic", file=sys.stderr)
             return 1
-        decrypted = decrypt(msg["message"], args.key)
+        if args.plain:
+            decrypted = msg.get("message", "")
+            decrypted_title = msg.get("title") or ""
+            decrypted_click = msg.get("click") or ""
+            decrypted_actions = msg.get("actions")
+        else:
+            try:
+                decrypted = decrypt(msg["message"], args.key)
+                decrypted_title = decrypt_optional(msg.get("title"), args.key) or ""
+                decrypted_click = decrypt_optional(msg.get("click"), args.key) or ""
+                decrypted_actions = decrypt_actions(msg.get("actions"), args.key)
+            except Exception as e:
+                print(f"VERIFY FAILED: unable to decrypt polled message: {e}", file=sys.stderr)
+                return 1
         if decrypted != args.message:
             print(f"VERIFY FAILED: decrypted text does not match: {decrypted!r}", file=sys.stderr)
             return 1
+        if decrypted_title != args.title:
+            print(f"VERIFY FAILED: decrypted title does not match: {decrypted_title!r}", file=sys.stderr)
+            return 1
+        if decrypted_click != args.click:
+            print(f"VERIFY FAILED: decrypted click URL does not match: {decrypted_click!r}", file=sys.stderr)
+            return 1
+        expected_actions = json.loads(args.actions) if args.actions else None
+        if expected_actions is not None and decrypted_actions != expected_actions:
+            print(f"VERIFY FAILED: decrypted actions do not match: {decrypted_actions!r}", file=sys.stderr)
+            return 1
         print(f"Verified round-trip via server, decrypted: {decrypted!r}")
+        if decrypted_title:
+            print(f"Verified title: {decrypted_title!r}")
+        if decrypted_click:
+            print(f"Verified click URL: {decrypted_click!r}")
+        if decrypted_actions is not None:
+            print(f"Verified actions: {decrypted_actions!r}")
 
     print()
     print(f"Make sure the app subscription uses server {args.server} and topic {args.topic},")

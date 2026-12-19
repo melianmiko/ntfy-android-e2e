@@ -84,7 +84,8 @@ class NotificationService(val context: Context) {
     }
 
     private fun displayInternal(subscription: Subscription, notification: Notification, update: Boolean = false) {
-        val title = formatTitle(appBaseUrl, subscription, notification)
+        val encryptionKey = repository.getEncryptionKey()
+        val title = formatTitle(appBaseUrl, subscription, notification, encryptionKey)
         val groupId = if (subscription.dedicatedChannels) subscriptionGroupId(subscription) else DEFAULT_GROUP
         val channelId = toChannelId(groupId, notification.priority)
         val insistent = notification.priority == PRIORITY_MAX && when (subscription.insistent) {
@@ -101,7 +102,7 @@ class NotificationService(val context: Context) {
             .setOnlyAlertOnce(true) // Do not vibrate or play sound if already showing (updates!)
             .setAutoCancel(true) // Cancel when notification is clicked
         setStyleAndText(builder, subscription, notification) // Preview picture or big text style
-        setClickAction(builder, subscription, notification)
+        setClickAction(builder, subscription, notification, encryptionKey)
         maybeSetDeleteIntent(builder, insistent)
         maybeSetSound(builder, insistent, update)
         maybeSetProgress(builder, notification)
@@ -109,7 +110,7 @@ class NotificationService(val context: Context) {
         maybeAddBrowseAction(builder, notification)
         maybeAddDownloadAction(builder, notification)
         maybeAddCancelAction(builder, notification)
-        maybeAddUserActions(builder, notification)
+        maybeAddUserActions(builder, notification, encryptionKey)
 
         maybeCreateNotificationGroup(groupId, subscriptionGroupName(subscription))
         maybeCreateNotificationChannel(groupId, notification.priority)
@@ -188,12 +189,13 @@ class NotificationService(val context: Context) {
         return context.getString(R.string.notification_popup_file, message, attachmentInfos)
     }
 
-    private fun setClickAction(builder: NotificationCompat.Builder, subscription: Subscription, notification: Notification) {
-        if (notification.click == "") {
+    private fun setClickAction(builder: NotificationCompat.Builder, subscription: Subscription, notification: Notification, encryptionKey: String) {
+        val click = decryptField(notification.click, encryptionKey)
+        if (click == "") {
             builder.setContentIntent(detailActivityIntent(subscription))
         } else {
             try {
-                val uri = notification.click.toUri()
+                val uri = click.toUri()
                 val viewIntent = PendingIntent.getActivity(context, Random().nextInt(), Intent(Intent.ACTION_VIEW, uri), PendingIntent.FLAG_IMMUTABLE)
                 builder.setContentIntent(viewIntent)
             } catch (_: Exception) {
@@ -258,8 +260,9 @@ class NotificationService(val context: Context) {
         }
     }
 
-    private fun maybeAddUserActions(builder: NotificationCompat.Builder, notification: Notification) {
-        notification.actions?.forEach { action ->
+    private fun maybeAddUserActions(builder: NotificationCompat.Builder, notification: Notification, encryptionKey: String) {
+        notification.actions?.forEach { storedAction ->
+            val action = decryptAction(storedAction, encryptionKey)
             val actionType = action.action.lowercase(Locale.getDefault())
             if (actionType == ACTION_VIEW) {
                 // Hack: Action "view" with "clear=true" is a special case, because it's apparently impossible to start a

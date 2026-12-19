@@ -220,6 +220,50 @@ fun maybeDecryptMessage(notification: Notification, encryptionKey: String): Stri
     return Crypto.decryptOrNull(message, encryptionKey) ?: message
 }
 
+/**
+ * Encrypts a single notification field (title, click URL, action label/URL) if an
+ * encryption key is set. Empty values and nulls are left untouched, so optional fields
+ * stay optional on the wire.
+ */
+fun encryptField(value: String, encryptionKey: String): String {
+    if (encryptionKey.isEmpty() || value.isEmpty()) {
+        return value
+    }
+    return Crypto.encrypt(value, encryptionKey)
+}
+
+fun encryptFieldOrNull(value: String?, encryptionKey: String): String? {
+    return value?.let { encryptField(it, encryptionKey) }
+}
+
+/**
+ * Decrypts a single notification field if an encryption key is set. If the value is
+ * not encrypted or cannot be decrypted (e.g. was sent in plaintext), it is returned as-is.
+ */
+fun decryptField(value: String, encryptionKey: String): String {
+    if (encryptionKey.isEmpty() || value.isEmpty()) {
+        return value
+    }
+    return Crypto.decryptOrNull(value, encryptionKey) ?: value
+}
+
+fun decryptFieldOrNull(value: String?, encryptionKey: String): String? {
+    return value?.let { decryptField(it, encryptionKey) }
+}
+
+/**
+ * Returns a copy of the action with its encrypted label and URL decrypted.
+ */
+fun decryptAction(action: Action, encryptionKey: String): Action {
+    if (encryptionKey.isEmpty()) {
+        return action
+    }
+    return action.copy(
+        label = decryptField(action.label, encryptionKey),
+        url = decryptFieldOrNull(action.url, encryptionKey)
+    )
+}
+
 fun decodeMessage(notification: Notification): String {
     return try {
         if (notification.encoding == MESSAGE_ENCODING_BASE64) {
@@ -248,20 +292,21 @@ fun decodeBytesMessage(notification: Notification): ByteArray {
  * See above; prepend emojis to title if the title is non-empty.
  * Otherwise, they are prepended to the message.
  */
-fun formatTitle(appBaseUrl: String?, subscription: Subscription, notification: Notification): String {
+fun formatTitle(appBaseUrl: String?, subscription: Subscription, notification: Notification, encryptionKey: String = ""): String {
     return if (notification.title != "") {
-        formatTitle(notification)
+        formatTitle(notification, encryptionKey)
     } else {
         displayName(appBaseUrl, subscription)
     }
 }
 
-fun formatTitle(notification: Notification): String {
+fun formatTitle(notification: Notification, encryptionKey: String = ""): String {
+    val title = decryptField(notification.title, encryptionKey)
     val emojis = toEmojis(splitTags(notification.tags))
     return if (emojis.isEmpty()) {
-        notification.title
+        title
     } else {
-        emojis.joinToString("") + " " + notification.title
+        emojis.joinToString("") + " " + title
     }
 }
 

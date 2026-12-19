@@ -112,8 +112,9 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
             this.notification = notification
 
             val context = itemView.context
+            val encryptionKey = repository.getEncryptionKey()
             val unmatchedTags = unmatchedTags(splitTags(notification.tags))
-            val message = maybeAppendActionErrors(formatMessage(context, notification, repository.getEncryptionKey()), notification)
+            val message = maybeAppendActionErrors(formatMessage(context, notification, encryptionKey), notification)
 
             dateView.text = formatDateShort(notification.timestamp)
             if (notification.isMarkdown()) {
@@ -140,7 +141,7 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
             cardView.setOnLongClickListener { onLongClick(notification); true }
             if (notification.title != "") {
                 titleView.visibility = View.VISIBLE
-                titleView.text = formatTitle(notification)
+                titleView.text = formatTitle(notification, encryptionKey)
             } else {
                 titleView.visibility = View.GONE
             }
@@ -239,8 +240,9 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
             if (!notification.actions.isNullOrEmpty()) {
                 actionsWrapperView.visibility = View.VISIBLE
                 val actionsCount = Math.min(notification.actions.size, 3) // per documentation, only 3 actions are available
+                val encryptionKey = repository.getEncryptionKey()
                 for (i in 0 until actionsCount) {
-                    val action = notification.actions[i]
+                    val action = decryptAction(notification.actions[i], encryptionKey)
                     val label = formatActionLabel(action)
                     val actionButton = createCardButton(context, label) { runAction(context, notification, action) }
                     addButtonToCard(actionButton)
@@ -297,7 +299,8 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
             val attachment = notification.attachment // May be null
             val hasAttachment = attachment != null
             val attachmentExists = attachmentFileStat != null
-            val hasClickLink = notification.click != ""
+            val encryptionKey = repository.getEncryptionKey()
+            val hasClickLink = decryptField(notification.click, encryptionKey) != ""
             val downloadItem = popup.menu.findItem(R.id.detail_item_menu_download)
             val cancelItem = popup.menu.findItem(R.id.detail_item_menu_cancel)
             val openItem = popup.menu.findItem(R.id.detail_item_menu_open)
@@ -326,7 +329,7 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
             saveFileItem.isVisible = hasAttachment && attachmentExists
             copyUrlItem.isVisible = hasAttachment && !expired
             cancelItem.isVisible = hasAttachment && inProgress
-            copyContentsItem.isVisible = notification.click != ""
+            copyContentsItem.isVisible = hasClickLink
             val noOptions = !openItem.isVisible && !saveFileItem.isVisible && !downloadItem.isVisible
                     && !copyUrlItem.isVisible && !cancelItem.isVisible && !deleteItem.isVisible
                     && !copyContentsItem.isVisible

@@ -45,6 +45,7 @@ import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.copyToClipboard
 import io.heckel.ntfy.util.Crypto
 import io.heckel.ntfy.util.dangerButton
+import io.heckel.ntfy.util.decryptField
 import io.heckel.ntfy.util.maybeDecryptMessage
 import io.heckel.ntfy.util.displayName
 import io.heckel.ntfy.util.formatDateShort
@@ -936,11 +937,12 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     }
 
     private fun onNotificationClick(notification: Notification) {
+        val click = decryptField(notification.click, repository.getEncryptionKey())
         if (actionMode != null) {
             handleActionModeClick(notification)
-        } else if (notification.click != "") {
+        } else if (click != "") {
             try {
-                startActivity(Intent(ACTION_VIEW, notification.click.toUri()))
+                startActivity(Intent(ACTION_VIEW, click.toUri()))
             } catch (e: Exception) {
                 Log.w(TAG, "Cannot open click URL", e)
                 runOnUiThread {

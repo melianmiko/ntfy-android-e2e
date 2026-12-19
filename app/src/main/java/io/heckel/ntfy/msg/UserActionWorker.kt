@@ -18,6 +18,7 @@ import io.heckel.ntfy.msg.NotificationService.Companion.ACTION_HTTP
 import io.heckel.ntfy.util.HttpUtil
 import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.copyToClipboard
+import io.heckel.ntfy.util.decryptAction
 import io.heckel.ntfy.util.extractBaseUrl
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Locale
@@ -40,20 +41,22 @@ class UserActionWorker(private val context: Context, params: WorkerParameters) :
         notification = repository.getNotification(notificationId) ?: return Result.failure()
         subscription = repository.getSubscription(notification.subscriptionId) ?: return Result.failure()
         action = notification.actions?.first { it.id == actionId } ?: return Result.failure()
+        val encryptionKey = repository.getEncryptionKey()
+        val decryptedAction = decryptAction(action, encryptionKey)
 
         Log.d(TAG, "Executing action $action for notification $notification")
         try {
-            when (action.action) {
+            when (decryptedAction.action) {
                 // ACTION_VIEW is not handled here. It's handled in the NotificationService and DetailAdapter.
-                ACTION_BROADCAST -> performBroadcastAction(action)
-                ACTION_HTTP -> performHttpAction(action)
-                ACTION_COPY -> performCopyAction(action)
+                ACTION_BROADCAST -> performBroadcastAction(decryptedAction)
+                ACTION_HTTP -> performHttpAction(decryptedAction)
+                ACTION_COPY -> performCopyAction(decryptedAction)
             }
         } catch (e: Exception) {
             Log.w(TAG, "Error executing action: ${e.message}", e)
             save(action.copy(
                 progress = ACTION_PROGRESS_FAILED,
-                error = context.getString(R.string.notification_popup_user_action_failed, action.label, e.message)
+                error = context.getString(R.string.notification_popup_user_action_failed, decryptedAction.label, e.message)
             ))
         }
         return Result.success()
@@ -102,11 +105,13 @@ class UserActionWorker(private val context: Context, params: WorkerParameters) :
     }
 
     private fun save(newAction: Action) {
-        Log.d(TAG, "Updating action: $newAction")
-        val clear = newAction.progress == ACTION_PROGRESS_SUCCESS && action.clear == true
-        val newActions = notification.actions?.map { a -> if (a.id == newAction.id) newAction else a }
+        // Keep the stored (encrypted) label and URL intact; only persist the execution state.
+        val storedAction = action.copy(progress = newAction.progress, error = newAction.error)
+        Log.d(TAG, "Updating action: $storedAction")
+        val clear = storedAction.progress == ACTION_PROGRESS_SUCCESS && action.clear == true
+        val newActions = notification.actions?.map { a -> if (a.id == storedAction.id) storedAction else a }
         val newNotification = notification.copy(actions = newActions)
-        action = newAction
+        action = storedAction
         notification = newNotification
         repository.updateNotification(notification)
         if (clear) {
